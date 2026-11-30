@@ -3,7 +3,12 @@ updates:
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
+      interval: "daily"
     commit-message:
       prefix: "chore"
       include: "scope"
+    # Single grouped PR for all actions to minimize PR noise at daily cadence.
+    groups:
+      github-actions:
+        patterns:
+          - "*"
