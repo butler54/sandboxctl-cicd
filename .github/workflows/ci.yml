@@ -1,0 +1,69 @@
+name: CI
+
+# Self-test for this reusable-workflow repository.
+#
+# sandboxctl-cicd has no application code: its "product" is the workflows under
+# .github/workflows plus the composite action under actions/. This workflow
+# validates them so a broken reusable workflow is caught here instead of in a
+# consumer (butler54/sandboxctl references these via @main).
+#
+# Coverage:
+#   - actionlint: workflow syntax, expressions, action reachability and inputs
+#   - SHA-pin guard: every third-party action must be pinned by full commit SHA
+#   - block-ide-dirs: an actual end-to-end call of one reusable workflow
+#
+# python-quality.yml and python-release.yml are not called here because they
+# require a consumer project (uv project / release event); consumers such as
+# sandboxctl exercise them. actionlint still validates their structure.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions: read-all
+
+jobs:
+  lint-workflows:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c  # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Lint GitHub Actions workflows
+        uses: raven-actions/actionlint@3d39aea434753780c3b3d4a1a31c854b4dbf49d7  # v2.2.0
+        with:
+          version: 1.7.12
+          shellcheck: true
+          pyflakes: false
+
+      - name: Enforce SHA-pinned third-party actions
+        run: |
+          # Local reusable workflows (`uses: ./...`) are exempt; everything else
+          # must reference a full 40-char commit SHA (a trailing version comment
+          # is expected and allowed). Dependabot keeps the SHAs current.
+          allowed_local='^\./'
+          bad=$(grep -RInE --include='*.yml' '^[[:space:]]*-?[[:space:]]*uses:' .github/workflows actions \
+            | grep -vE "uses:[[:space:]]*(${allowed_local})" \
+            | grep -vE 'uses:[[:space:]]*[^[:space:]]+@[0-9a-f]{40}([[:space:]]|$)' \
+            || true)
+          if [ -n "$bad" ]; then
+            echo "::error::Third-party actions must be pinned by a full commit SHA"
+            echo "$bad"
+            exit 1
+          fi
+          echo "All third-party actions are SHA-pinned."
+
+  block-ide:
+    # End-to-end self-test of a reusable workflow in this repository.
+    uses: ./.github/workflows/block-ide-dirs.yml
