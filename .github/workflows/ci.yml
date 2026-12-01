@@ -52,9 +52,8 @@ jobs:
           # Local reusable workflows (`uses: ./...`) are exempt; everything else
           # must reference a full 40-char commit SHA (a trailing version comment
           # is expected and allowed). Dependabot keeps the SHAs current.
-          allowed_local='^\./'
-          bad=$(grep -RInE --include='*.yml' '^[[:space:]]*-?[[:space:]]*uses:' .github/workflows actions \
-            | grep -vE "uses:[[:space:]]*(${allowed_local})" \
+          bad=$(grep -RInE --include='*.yml' '^[[:space:]]*-?[[:space:]]*uses:[[:space:]]*' .github/workflows actions \
+            | grep -vE 'uses:[[:space:]]*\./' \
             | grep -vE 'uses:[[:space:]]*[^[:space:]]+@[0-9a-f]{40}([[:space:]]|$)' \
             || true)
           if [ -n "$bad" ]; then
